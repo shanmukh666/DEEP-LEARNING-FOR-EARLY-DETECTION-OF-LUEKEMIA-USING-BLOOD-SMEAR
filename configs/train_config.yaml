@@ -1,0 +1,100 @@
+# configs/train_config.yaml
+# Master configuration for the leukemia classification pipeline
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  augmented_dir: "data/augmented"
+  image_size: 224          # ResNet50 input size
+  val_split: 0.15
+  test_split: 0.15
+  random_seed: 42
+  num_workers: 4
+
+  classes:
+    - ALL
+    - AML
+    - CLL
+    - CML
+    - Normal
+
+  augmentation:
+    horizontal_flip: true
+    vertical_flip: true
+    rotation_limit: 30
+    brightness_contrast: true
+    gaussian_noise: true
+    elastic_transform: true
+    color_jitter: true
+    cutout: true
+
+model:
+  backbone: "resnet50"       # Pretrained ImageNet backbone
+  pretrained: true
+  num_classes: 5
+  dropout: 0.4
+  freeze_layers: 6           # Freeze first N backbone layers
+
+  svm:
+    kernel: "rbf"
+    C: 10.0
+    gamma: "scale"
+    probability: true        # Enable probability estimates
+    feature_layer: "avgpool" # Extract from this CNN layer
+
+training:
+  epochs: 50
+  batch_size: 32
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  optimizer: "adamw"
+
+  scheduler:
+    type: "cosine"           # cosine annealing with warmup
+    warmup_epochs: 5
+    min_lr: 0.000001
+
+  early_stopping:
+    patience: 10
+    monitor: "val_f1_macro"
+    mode: "max"
+
+  mixed_precision: true      # torch.cuda.amp for speed
+  gradient_clip: 1.0
+
+  loss:
+    type: "focal"            # Handles class imbalance
+    gamma: 2.0
+    alpha: null              # Will be computed from class frequencies
+
+explainability:
+  method: "gradcam"
+  target_layer: "layer4"    # Last conv block of ResNet50
+  colormap: "jet"
+  alpha: 0.5                 # Overlay transparency
+
+evaluation:
+  metrics:
+    - accuracy
+    - f1_macro
+    - f1_weighted
+    - auc_roc_ovr
+    - cohen_kappa
+  save_confusion_matrix: true
+  save_roc_curves: true
+  save_classification_report: true
+
+deployment:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  model_path: "results/checkpoints/best_model.pth"
+  svm_path: "results/checkpoints/svm_model.pkl"
+
+logging:
+  log_dir: "results/logs"
+  checkpoint_dir: "results/checkpoints"
+  plot_dir: "results/plots"
+  report_dir: "results/reports"
+  use_mlflow: false
+  use_tensorboard: true
